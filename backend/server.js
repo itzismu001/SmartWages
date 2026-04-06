@@ -4,13 +4,27 @@ const cors = require('cors');
 const { Sequelize, DataTypes, Op } = require('sequelize');
 
 const app = express();
-app.use(cors());
+
+// --- CORS CONFIGURATION ---
+// Update the origin to your actual Vercel URL once you have it
+app.use(cors({
+  origin: '*', // For placement/testing, '*' is fine. For production, use your Vercel URL.
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  credentials: true
+}));
+
 app.use(express.json());
 
-// 1. DATABASE CONNECTION
+// 1. DATABASE CONNECTION (Updated for Render SSL)
 const sequelize = new Sequelize(process.env.DATABASE_URL, {
   dialect: 'postgres',
-  logging: false, 
+  logging: false,
+  dialectOptions: {
+    ssl: {
+      require: true,
+      rejectUnauthorized: false // Required for Render/Heroku managed databases
+    }
+  }
 });
 
 // 2. MODELS
@@ -49,7 +63,7 @@ sequelize.sync({ alter: true })
 
 // --- 5. API ROUTES ---
 
-// --- WORKER ROUTES ---
+// WORKER ROUTES
 app.get('/api/workers', async (req, res) => {
   try {
     const workers = await Worker.findAll();
@@ -64,7 +78,7 @@ app.post('/api/workers', async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
-// --- ATTENDANCE ROUTES ---
+// ATTENDANCE ROUTES
 app.get('/api/attendance/:date', async (req, res) => {
   try {
     const records = await Attendance.findAll({
@@ -87,7 +101,7 @@ app.post('/api/attendance', async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
-// --- ADVANCE ROUTES ---
+// ADVANCE ROUTES
 app.get('/api/advances', async (req, res) => {
   try {
     const advances = await Advance.findAll({
@@ -110,7 +124,7 @@ app.post('/api/advances', async (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
-// --- SALARY CALCULATION ROUTE ---
+// SALARY CALCULATION ROUTE
 app.get('/api/salary-report', async (req, res) => {
   try {
     const workers = await Worker.findAll({
@@ -138,7 +152,7 @@ app.get('/api/salary-report', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// --- DASHBOARD STATS ROUTE (Updated with Total Payable) ---
+// DASHBOARD STATS ROUTE
 app.get('/api/dashboard-stats', async (req, res) => {
   try {
     const today = new Date().toISOString().split('T')[0];
@@ -146,7 +160,6 @@ app.get('/api/dashboard-stats', async (req, res) => {
     const todayPresent = await Attendance.count({ where: { date: today, status: 'Present' } });
     const totalAdvances = await Advance.sum('amount') || 0;
     
-    // Calculate Project-wide Payable Amount
     const workers = await Worker.findAll({ include: [Attendance, Advance] });
     let totalPayable = 0;
 
@@ -170,6 +183,8 @@ app.get('/api/dashboard-stats', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// START SERVER
+// START SERVER (Updated for Render Deployment)
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 SmartWage Backend Live on http://localhost:${PORT}`));
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 SmartWage Backend Live on port ${PORT}`);
+});
